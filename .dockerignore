@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.*
+target
+.idea
+.vscode
+*.log
+*.md
+docker-compose.yml
+render.yaml

@@ -1,0 +1,85 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: tomato-delivery
+  config:
+    # Loads local .env file if present; real OS env vars (e.g., Render) always take precedence
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/tomato}
+    username: ${SPRING_DATASOURCE_USERNAME:tomato}
+    password: ${SPRING_DATASOURCE_PASSWORD:tomato_dev_password}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 10000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  data:
+    redis:
+      url: ${SPRING_DATA_REDIS_URL:redis://localhost:6379}
+      timeout: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /docs
+    operations-sorter: method
+    tags-sorter: alpha
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-this-to-a-long-random-secret-at-least-32-chars}
+    issuer: tomato-delivery
+    ttl-seconds: 86400
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+    replay-window-seconds: 300
+  eval:
+    enabled: ${EVAL_HOOKS_ENABLED:false}
+  dispatch:
+    offer-timeout-seconds: ${DISPATCH_OFFER_TIMEOUT_SECONDS:30}
+    radius-km: ${DISPATCH_RADIUS_KM:5.0}
+    worker-poll-interval-ms: 1000
+    max-attempts: 10
+    retry-backoff-seconds: 5
+  location:
+    offline-after-seconds: ${RIDER_OFFLINE_AFTER_SECONDS:60}
+    sweeper-interval-ms: 5000
+    avg-rider-speed-kmh: 25.0
+  ai:
+    api-key: ${AI_API_KEY:}
+    base-url: ${AI_BASE_URL:https://api.groq.com/openai}
+    model: ${AI_MODEL:llama-3.3-70b-versatile}
+  ratelimit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    default-requests-per-minute: ${RATE_LIMIT_RPM:300}
+    support-requests-per-minute: ${RATE_LIMIT_SUPPORT_RPM:20}
+  bonus:
+    batching-enabled: ${BATCHING_ENABLED:true}
+    batch-max-pickup-distance-meters: ${BATCH_MAX_PICKUP_METERS:800}
+    batch-max-dropoff-distance-meters: ${BATCH_MAX_DROPOFF_METERS:2000}
+    surge-enabled: ${SURGE_ENABLED:true}

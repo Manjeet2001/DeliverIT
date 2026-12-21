@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: tomato-delivery-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        sync: false # Optional: Render/Neon postgres:// URL (auto-normalized to JDBC)
+      - key: SPRING_DATASOURCE_URL
+        sync: false # Or pass jdbc:postgresql://... directly
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: SPRING_DATA_REDIS_URL
+        sync: false # redis:// or rediss:// (e.g., Upstash / Render Redis)
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        value: whsec_aiopen_r2_test
+      - key: EVAL_HOOKS_ENABLED
+        value: "true"
+      - key: AI_API_KEY
+        sync: false # Set your Groq API key in the Render dashboard
+      - key: AI_BASE_URL
+        value: https://api.groq.com/openai
+      - key: AI_MODEL
+        value: llama-3.3-70b-versatile
+      - key: DISPATCH_OFFER_TIMEOUT_SECONDS
+        value: "30"
+      - key: DISPATCH_RADIUS_KM
+        value: "5"
+      - key: RIDER_OFFLINE_AFTER_SECONDS
+        value: "60"
