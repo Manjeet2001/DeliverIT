@@ -22,7 +22,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: PAYMENT_WEBHOOK_SECRET
-        value: whsec_aiopen_r2_test
+        sync: false # Set your Razorpay webhook secret in the Render dashboard
       - key: EVAL_HOOKS_ENABLED
         value: "true"
       - key: AI_API_KEY
