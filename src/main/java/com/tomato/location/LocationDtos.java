@@ -13,7 +13,7 @@ public final class LocationDtos {
     private LocationDtos() {}
 
     public record LocationPingRequest(
-            @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double lat,
+            @NotNull @DecimalMin("-85.05112878") @DecimalMax("85.05112878") Double lat,
             @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double lng,
             @JsonProperty("speed_kmh") @DecimalMin("0.0") @DecimalMax("150.0") Double speedKmh,
             @DecimalMin("0.0") @DecimalMax("360.0") Double heading

@@ -120,6 +120,15 @@ public class DispatchService {
             return;
         }
 
+        if (!GeoMath.isValidRedisGeoCoordinate(order.getPickupLat(), order.getPickupLng())) {
+            job.setAttemptCount(job.getAttemptCount() + 1);
+            job.setStatus(DispatchJobStatus.EXHAUSTED);
+            dispatchJobRepository.save(job);
+            log.warn("Dispatch marked EXHAUSTED for order {}: pickup coordinates ({}, {}) are outside Redis GEO bounds",
+                    order.getId(), order.getPickupLat(), order.getPickupLng());
+            return;
+        }
+
         Optional<LocationDtos.NearbyRider> selected = selectBestCandidate(order);
         if (selected.isEmpty()) {
             int nextAttempt = job.getAttemptCount() + 1;

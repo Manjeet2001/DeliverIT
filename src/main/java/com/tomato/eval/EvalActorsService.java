@@ -1,6 +1,7 @@
 package com.tomato.eval;
 
 import com.tomato.auth.JwtService;
+import com.tomato.location.GeoMath;
 import com.tomato.user.RestaurantEntity;
 import com.tomato.user.RestaurantRepository;
 import com.tomato.user.RiderEntity;
@@ -62,8 +63,8 @@ public class EvalActorsService {
             UserEntity user = userRepository.save(new UserEntity(email, sharedPasswordHash, Role.RESTAURANT));
             double latOffset = ((i % 5) - 2) * 0.0004;
             double lngOffset = (((i / 5) % 5) - 2) * 0.0004;
-            double lat = clamp(baseLat + latOffset, -90.0, 90.0);
-            double lng = clamp(baseLng + lngOffset, -180.0, 180.0);
+            double lat = clamp(baseLat + latOffset, GeoMath.REDIS_GEO_MIN_LAT, GeoMath.REDIS_GEO_MAX_LAT);
+            double lng = clamp(baseLng + lngOffset, GeoMath.MIN_LNG, GeoMath.MAX_LNG);
             RestaurantEntity restaurant = restaurantRepository.save(
                     new RestaurantEntity(user.getId(), "Eval Restaurant " + batchId + "-" + i, lat, lng)
             );

@@ -5,11 +5,25 @@ package com.tomato.location;
  */
 public final class GeoMath {
 
+    public static final double REDIS_GEO_MIN_LAT = -85.05112878;
+    public static final double REDIS_GEO_MAX_LAT = 85.05112878;
+    public static final double MIN_LNG = -180.0;
+    public static final double MAX_LNG = 180.0;
+
     private static final double EARTH_RADIUS_METERS = 6_371_000.0;
     private static final double URBAN_ROAD_FACTOR = 1.3;
     private static final double MIN_EFFECTIVE_SPEED_KMH = 10.0;
 
     private GeoMath() {}
+
+    /**
+     * Redis GEO uses Web Mercator (EPSG:3857), which restricts latitude to [-85.05112878, 85.05112878].
+     */
+    public static boolean isValidRedisGeoCoordinate(double lat, double lng) {
+        return Double.isFinite(lat) && Double.isFinite(lng)
+                && lat >= REDIS_GEO_MIN_LAT && lat <= REDIS_GEO_MAX_LAT
+                && lng >= MIN_LNG && lng <= MAX_LNG;
+    }
 
     public static double haversineDistanceMeters(double lat1, double lng1, double lat2, double lng2) {
         double dLat = Math.toRadians(lat2 - lat1);

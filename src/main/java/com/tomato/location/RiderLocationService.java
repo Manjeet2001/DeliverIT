@@ -64,6 +64,12 @@ public class RiderLocationService {
             CurrentUser currentUser
     ) {
         assertCanUpdateLocation(riderId, currentUser);
+        if (!GeoMath.isValidRedisGeoCoordinate(request.lat(), request.lng())) {
+            throw ApiException.badRequest(
+                    "INVALID_COORDINATES",
+                    "Coordinates must be within Redis GEO bounds (lat -85.05112878..85.05112878, lng -180..180)"
+            );
+        }
 
         Instant now = Instant.now();
         long nowMillis = now.toEpochMilli();
@@ -135,6 +141,10 @@ public class RiderLocationService {
             double radiusKm,
             int limit
     ) {
+        if (!GeoMath.isValidRedisGeoCoordinate(lat, lng)) {
+            log.warn("Skipping Redis GEOSEARCH for out-of-range coordinates (lat={}, lng={})", lat, lng);
+            return List.of();
+        }
         GeoReference<String> reference = GeoReference.fromCoordinate(lng, lat);
         Distance radius = new Distance(radiusKm, Metrics.KILOMETERS);
         RedisGeoCommands.GeoSearchCommandArgs args = RedisGeoCommands.GeoSearchCommandArgs.newGeoSearchArgs()

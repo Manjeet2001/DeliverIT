@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -182,6 +183,28 @@ class DispatchServiceTest {
         assertThat(captor.getValue().getRiderId()).isEqualTo(nextRider);
         assertThat(captor.getValue().getOrderId()).isEqualTo(orderId);
         assertThat(job.getStatus()).isEqualTo(DispatchJobStatus.DONE);
+    }
+
+    @Test
+    void workerMarksJobExhaustedWhenPickupCoordinatesAreOutsideRedisGeoBounds() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        DispatchJobEntity job = new DispatchJobEntity(orderId);
+        OrderEntity order = new OrderEntity(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("100.00"),
+                -90.0, -180.0, 28.6239, 77.2190);
+        setId(order, orderId);
+        order.setStatus(OrderStatus.READY);
+
+        when(jobRepo.lockNextPendingJobs(anyInt())).thenReturn(List.of(job));
+        when(orderRepo.findById(orderId)).thenReturn(Optional.of(order));
+        when(offerRepo.existsByOrderIdAndStatusIn(any(), any())).thenReturn(false);
+
+        int count = dispatchService.processPendingJobs(10);
+
+        assertThat(count).isEqualTo(1);
+        assertThat(job.getStatus()).isEqualTo(DispatchJobStatus.EXHAUSTED);
+        assertThat(job.getAttemptCount()).isEqualTo(1);
+        verify(locationService, never()).findNearestOnlineRiders(anyDouble(), anyDouble(), anyDouble(), anyInt());
+        verify(jobRepo).save(job);
     }
 
     private static void setId(Object entity, UUID id) throws Exception {

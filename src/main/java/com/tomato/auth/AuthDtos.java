@@ -21,7 +21,7 @@ public final class AuthDtos {
             @NotBlank @Size(min = 8, max = 100) String password,
             @NotNull Role role,
             @JsonProperty("restaurant_name") String restaurantName,
-            @DecimalMin("-90.0") @DecimalMax("90.0") Double lat,
+            @DecimalMin("-85.05112878") @DecimalMax("85.05112878") Double lat,
             @DecimalMin("-180.0") @DecimalMax("180.0") Double lng,
             @JsonProperty("rider_capacity") @Min(1) Integer riderCapacity
     ) {}

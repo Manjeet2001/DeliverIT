@@ -30,4 +30,16 @@ class GeoMathTest {
         // 1000m * 1.3 = 1300m at 10 km/h (2.778 m/s) => ~468s
         assertThat(eta).isBetween(440L, 500L);
     }
+
+    @Test
+    void validatesRedisGeoCoordinateBounds() {
+        assertThat(GeoMath.isValidRedisGeoCoordinate(28.6139, 77.2090)).isTrue();
+        assertThat(GeoMath.isValidRedisGeoCoordinate(-85.05112878, -180.0)).isTrue();
+        assertThat(GeoMath.isValidRedisGeoCoordinate(85.05112878, 180.0)).isTrue();
+
+        assertThat(GeoMath.isValidRedisGeoCoordinate(-90.0, -180.0)).isFalse();
+        assertThat(GeoMath.isValidRedisGeoCoordinate(90.0, 0.0)).isFalse();
+        assertThat(GeoMath.isValidRedisGeoCoordinate(0.0, 181.0)).isFalse();
+        assertThat(GeoMath.isValidRedisGeoCoordinate(Double.NaN, 77.2090)).isFalse();
+    }
 }
