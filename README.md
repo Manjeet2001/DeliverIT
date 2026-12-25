@@ -6,6 +6,8 @@ High-concurrency food delivery backend built with **Spring Boot 3.5**, **Java 21
 
 ## Architecture
 
+> For the full ER diagram, sequence diagram, Redis data structures, security model, and design trade-offs, see [ARCHITECTURE.md](./ARCHITECTURE.md).
+
 ```mermaid
 flowchart LR
     C[Customer / Test Harness] -->|REST + SSE| API[Spring Boot API]
@@ -91,7 +93,7 @@ flowchart LR
 | `GET /api/riders/:id/offers` | Matching `RIDER` / `ADMIN` | Returns `{"offers": [{"offer_id", "order_id"}]}` |
 | `POST /api/riders/:id/offers/:offerId/accept` | Matching `RIDER` / `ADMIN` | Atomic accept enforcing timeout, capacity, single assignment |
 | `GET /api/orders/:id/track` | Owner / Assigned / `ADMIN` | **SSE** stream (`snapshot`, `status`, `assignment`, `location` + live ETA) |
-| `POST /api/payments/webhook` | HMAC (`X-Signature`) | Body `{"id", "type", "data": {"order_id", "amount"}}`, secret `whsec_aiopen_r2_test` |
+| `POST /api/payments/webhook` | HMAC (`X-Signature`) | Body `{"id", "type", "data": {"order_id", "amount"}}`, signed with `PAYMENT_WEBHOOK_SECRET` |
 | `POST /api/support/ask` | JWT | Grounded AI answer via Groq tool calls + delay classification |
 | `GET /api/ops/orders/:id/delay` | `ADMIN` / `RESTAURANT` | Structured delay reason classification |
 | `GET /api/ops/surge` | JWT | Live demand/supply surge snapshot (Bonus) |
@@ -163,16 +165,61 @@ python3 scripts/simulator.py \
 
 ---
 
-## Deploying to Render
+## Test Logins & Getting Tokens
 
-1. Push this repo to GitHub (confirm `.env` is ignored).
-2. In Render, choose **New → Blueprint** and select this repo (reads `render.yaml`).
-3. Set the prompted secrets in the Render dashboard:
-   - `DATABASE_URL` (Render Postgres or Neon — `postgres://...` is **auto-normalized to JDBC** by `RenderDatabaseUrlPostProcessor`) **or** `SPRING_DATASOURCE_URL` / `USERNAME` / `PASSWORD`
-   - `SPRING_DATA_REDIS_URL` (`redis://` or `rediss://` from Render Redis / Upstash)
-   - `AI_API_KEY` (your Groq API key)
-4. Verify `EVAL_HOOKS_ENABLED=true` and `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`.
-5. Health check path is `/actuator/health`. *(Tip: free Render instances spin down after inactivity—ping `/actuator/health` once before running automated evaluation tests.)*
+There are **no hardcoded/seeded passwords or default `ADMIN` credentials** in this repository (self-registering as `ADMIN` is blocked).
+
+### Option A: Fast Test Setup (`POST /api/eval/actors`)
+Enabled when `EVAL_HOOKS_ENABLED=true` (enabled in `render.yaml` for evaluation). Creates ready-to-use actors and returns JWTs in one call:
+```bash
+curl -X POST https://<your-app-url>/api/eval/actors \
+  -H "Content-Type: application/json" \
+  -d '{
+    "riders": 1,
+    "restaurants": 1,
+    "customers": 1,
+    "near": {"lat": 28.6139, "lng": 77.2090},
+    "rider_capacity": 2
+  }'
+```
+Returns `riders[].{id, token, capacity}`, `restaurants[].{id, token}`, and `customers[].{id, token}`.
+
+### Option B: Register / Login Manually
+- `POST /api/auth/register` with `role: "CUSTOMER"`, `"RESTAURANT"` (requires `lat` & `lng`), or `"RIDER"` (optional `rider_capacity`).
+- `POST /api/auth/login` with `email` and `password` to get a JWT.
+- `GET /api/auth/me` with `Authorization: Bearer <token>` to inspect your active `role`, `rider_id`, or `restaurant_id`.
+
+*(In Swagger UI at `/docs`, paste the JWT into the **Authorize** button. Note that Swagger only stores the string; the server validates it when you execute a protected endpoint.)*
+
+*(To create an `ADMIN` account for manual testing, register a normal user and promote them directly in Postgres: `UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';`, then log in again.)*
+
+---
+
+## Feature Status
+
+| Area | Feature | Status | Automated Tests |
+|---|---|---|---|
+| Auth & RBAC | HS256 JWT, `/api/auth/{register,login,me}`, role checks | Done | `JwtServiceTest` |
+| Orders | State machine, `Idempotency-Key` replay, transactional outbox | Done | `OrderStateMachineTest` |
+| Payments | Raw-body `HMAC-SHA256` webhook, ±300s replay window, idempotency | Done | `WebhookSignatureVerifierTest` |
+| Location | Redis pipelined `GEOADD` + `ZADD` + `HSET`, 60s offline sweeper | Done | `GeoMathTest` |
+| Dispatch | `FOR UPDATE SKIP LOCKED` worker, 30s timeout sweeper, atomic accept | Done | `DispatchServiceTest`, `DispatchConcurrencyIT` (Testcontainers) |
+| Tracking | SSE gateway, Redis Pub/Sub fan-out, live ETA recalculation | Done | `TrackingEtaCalculatorTest` |
+| AI Support | Groq multi-round tool calling (`get_order_status`, `get_order_timeline`, `get_rider_location_and_eta`, `classify_delay_reason`) + deterministic fallback | Done (live Groq call still needs end-to-end verification with active `order_id`) | `DelayReasonClassifierTest` *(partial — service/tools/controller/Groq client tests pending)* |
+| Bonus | Redis Lua rate limiter (`300 RPM` API / `20 RPM` support), surge snapshot, 2-order route batching | Done | `BonusLogicTest` |
+| Eval Hook | `POST /api/eval/actors` (gated by `EVAL_HOOKS_ENABLED`) | Done | `EvalActorsServiceTest` |
+| Load Tool | Zero-dependency Python load simulator (`scripts/simulator.py`) | Done | Manual / script execution |
+| Deployment | Docker image, `render.yaml` (`region: singapore`), URL normalization | Done & Live | `RenderDatabaseUrlPostProcessorTest` |
+
+---
+
+
+## AI Usage Log
+
+| Date | Tool / Assistant | What It Was Used For | Verification / Changes Made |
+|---|---|---|---|
+| 2026-12-21 to 2026-12-23 | AI coding assistant | Scaffolded Spring Boot modules, Flyway schema (`V1__init.sql`), dispatch worker/sweeper, Redis GEO location pipeline, SSE tracking, and Groq tool-calling client | Reviewed schema invariants, lock ordering, and unit tests; configured Render/Docker env vars |
+| 2026-12-24 | AI coding assistant (Antigravity) | Audited support module test gaps, diagnosed Render region mismatch (`08001` DB connection error) & endpoint RBAC/rider-location checks, reviewed repo against submission checklist, and generated `ARCHITECTURE.md` + updated `README.md` (`Test Logins`, `Feature Status`, `AI Usage Log`) | Verified all Redis keys, DB tables/indexes, and endpoint behaviors directly against source files before documenting |
 
 ---
 
