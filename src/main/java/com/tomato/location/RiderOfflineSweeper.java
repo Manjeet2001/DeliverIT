@@ -2,6 +2,7 @@ package com.tomato.location;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,10 @@ public class RiderOfflineSweeper {
         try {
             locationService.evictOfflineRiders();
         } catch (Exception ex) {
-            log.warn("Failed to sweep offline riders from Redis: {}", ex.getMessage());
+            Throwable root = NestedExceptionUtils.getMostSpecificCause(ex);
+            log.warn("Failed to sweep offline riders from Redis: {} (root cause: {}: {})",
+                    ex.getMessage(), root.getClass().getSimpleName(), root.getMessage());
+            log.debug("Offline rider sweeper failure stack trace", ex);
         }
     }
 }

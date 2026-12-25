@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
@@ -103,7 +104,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             }
         } catch (Exception ex) {
             // Fail open so transient Redis blips do not take down API traffic
-            log.warn("Rate limiter skipped due to Redis error: {}", ex.getMessage());
+            Throwable root = NestedExceptionUtils.getMostSpecificCause(ex);
+            log.warn("Rate limiter skipped due to Redis error: {} (root cause: {}: {})",
+                    ex.getMessage(), root.getClass().getSimpleName(), root.getMessage());
+            log.debug("Rate limiter Redis failure stack trace", ex);
         }
 
         filterChain.doFilter(request, response);

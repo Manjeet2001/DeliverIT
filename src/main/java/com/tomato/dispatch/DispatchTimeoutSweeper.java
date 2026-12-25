@@ -2,6 +2,7 @@ package com.tomato.dispatch;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +23,10 @@ public class DispatchTimeoutSweeper {
         try {
             dispatchService.expireTimedOutOffers(BATCH_SIZE);
         } catch (Exception ex) {
-            log.warn("Dispatch timeout sweeper cycle failed: {}", ex.getMessage());
+            Throwable root = NestedExceptionUtils.getMostSpecificCause(ex);
+            log.warn("Dispatch timeout sweeper cycle failed: {} (root cause: {}: {})",
+                    ex.getMessage(), root.getClass().getSimpleName(), root.getMessage());
+            log.debug("Dispatch timeout sweeper failure stack trace", ex);
         }
     }
 }
